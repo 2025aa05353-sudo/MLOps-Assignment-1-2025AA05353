@@ -1,0 +1,39 @@
+﻿{
+  "annotations": { "list": [] },
+  "editable": true,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Total Predictions Served",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 0 },
+      "targets": [{ "expr": "sum(heart_predictions_total)", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "title": "Prediction Rate by Class",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 16, "x": 8, "y": 0 },
+      "targets": [{ "expr": "sum by (predicted_class) (rate(heart_predictions_total[1m]))", "legendFormat": "Class {{predicted_class}}", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "title": "Inference Latency p95 (s)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum(rate(heart_inference_latency_seconds_bucket[5m])) by (le))", "legendFormat": "p95", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "title": "Cumulative Predictions by Class",
+      "type": "bargauge",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [{ "expr": "sum by (predicted_class) (heart_predictions_total)", "legendFormat": "Class {{predicted_class}}", "refId": "A" }]
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "title": "Heart Disease Prediction API Monitoring",
+  "uid": "heart-disease-mlops-v1",
+  "version": 1
+}

@@ -1,0 +1,15 @@
+,dtype,missing,unique
+age,float64,0,41
+sex,float64,0,2
+cp,float64,0,4
+trestbps,float64,0,50
+chol,float64,0,152
+fbs,float64,0,2
+restecg,float64,0,3
+thalach,float64,0,91
+exang,float64,0,2
+oldpeak,float64,0,40
+slope,float64,0,3
+ca,float64,4,4
+thal,float64,2,3
+target,int64,0,2
