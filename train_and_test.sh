@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -e
 
 PROJECT_DIR="$(pwd)"
 VENV_DIR="$PROJECT_DIR/.venv"
@@ -24,9 +24,9 @@ python --version
 
 echo "=== 2. Training / Creating the Model ==="
 if [ -f "$PROJECT_DIR/src/train.py" ]; then
-  python "$PROJECT_DIR/src/train.py"
+  PYTHONPATH="$PROJECT_DIR" python "$PROJECT_DIR/src/train.py"
 else
-  echo "ERROR: $PROJECT_DIR/src/train.py not found. Update this step to match your training script."
+  echo "ERROR: $PROJECT_DIR/src/train.py not found."
   exit 1
 fi
 
@@ -35,11 +35,11 @@ find "$PROJECT_DIR" -maxdepth 3 \( -name "*.pkl" -o -name "*.joblib" -o -name "*
   -not -path "*/.*" -not -path "$VENV_DIR/*" -ls || true
 
 echo "=== 4. Running Test Suite ==="
-if [ -d "$PROJECT_DIR/tests" ] || ls "$PROJECT_DIR"/test_*.py >/dev/null 2>&1; then
-  pytest -v
+if [ -d "$PROJECT_DIR/tests" ] || compgen -G "$PROJECT_DIR/test_*.py" >/dev/null 2>&1; then
+  PYTHONPATH="$PROJECT_DIR" pytest -v
 else
   echo "No pytest files found; running model artifact load smoke test..."
-  python - << 'PYEOF'
+  PYTHONPATH="$PROJECT_DIR" python - << 'PYEOF'
 from pathlib import Path
 import joblib
 
