@@ -1,0 +1,75 @@
+name: Heart Disease MLOps CD
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Heart Disease MLOps CT"]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  docker-build-and-smoke:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set image tag
+        run: |
+          COMMIT_SHA="${{ github.event.workflow_run.head_sha || github.sha }}"
+          echo "IMAGE_TAG=cd-${COMMIT_SHA}" >> "$GITHUB_ENV"
+
+      - name: Download champion model from triggering CT run (automatic CD)
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v4
+        with:
+          name: champion-model
+          path: artifacts
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Note model source for manual CD run
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          echo "Manual workflow_dispatch CD run: using model artifact present in checked-out commit."
+
+      - name: Verify model artifact is present
+        run: |
+          test -s artifacts/model.joblib
+          ls -lh artifacts/model.joblib
+
+      - name: Build Docker image
+        run: docker build -t heart-disease-api:$IMAGE_TAG .
+
+      - name: Smoke-test container endpoints
+        run: |
+          CONTAINER_ID=$(docker run -d -p 18000:8000 heart-disease-api:$IMAGE_TAG)
+          trap 'docker rm -f "${CONTAINER_ID}" >/dev/null 2>&1 || true' EXIT
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18000/health >/dev/null 2>&1; then
+              echo "API is healthy"
+              break
+            fi
+            sleep 2
+          done
+
+          # Final strict health gate so a failed retry loop never passes
+          curl -fsS http://127.0.0.1:18000/health >/dev/null
+          curl -fsS http://127.0.0.1:18000/live >/dev/null
+          curl -fsS -X POST http://127.0.0.1:18000/predict \
+            -H "Content-Type: application/json" \
+            -d '{"age":58,"sex":1,"cp":4,"trestbps":150,"chol":270,"fbs":0,"restecg":2,"thalach":111,"exang":1,"oldpeak":0.8,"slope":1,"ca":0,"thal":7}'
