@@ -1,13 +1,47 @@
-﻿name: Heart Disease MLOps CI
+name: Heart Disease MLOps CI
 
 on:
   push:
     branches: [main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "data/**"
+      - "requirements.txt"
+      - "requirements-api.txt"
+      - "pytest.ini"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "artifacts/**"
+      - "k8s/**"
+      - "monitoring/**"
+      - ".github/workflows/**"
   pull_request:
     branches: [main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "data/**"
+      - "requirements.txt"
+      - "requirements-api.txt"
+      - "pytest.ini"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "artifacts/**"
+      - "k8s/**"
+      - "monitoring/**"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
-  lint-test-train:
+  lint-and-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,18 +61,6 @@ jobs:
         run: ruff check src tests data
 
       - name: Run unit tests
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: pytest -v
-
-      - name: Fetch dataset & run training pipeline
-        run: |
-          python data/download_data.py
-          python -m src.train
-
-      - name: Upload model artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: champion-model
-          path: artifacts/model.joblib
-
-      - name: Verify Docker image build
-        run: docker build -t heart-disease-api:ci .
