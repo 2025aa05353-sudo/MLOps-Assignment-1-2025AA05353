@@ -70,15 +70,41 @@ kubectl wait --for=condition=Ready pod -l app=prometheus --timeout=120s
 kubectl get pods,svc
 
 echo "=== 5. Starting Prometheus Port-Forward on 9090 ==="
-pkill -f "port-forward.*svc/prometheus.*9090:9090" 2>/dev/null || true
-nohup minikube kubectl -- port-forward --address 0.0.0.0 svc/prometheus 9090:9090 > /tmp/prometheus-pf.log 2>&1 &
+pkill -f "[p]ort-forward.*svc/prometheus.*9090:9090" 2>/dev/null || true
+nohup bash -c '
+  while true; do
+    minikube kubectl -- port-forward --address 0.0.0.0 svc/prometheus 9090:9090 >> /tmp/prometheus-pf.log 2>&1
+    sleep 2
+  done
+' >/dev/null 2>&1 &
 sleep 3
 curl -s http://172.17.0.1:9090/-/healthy && echo ""
 
 echo "=== 6. Starting Heart Disease API Port-Forward on 8000 ==="
-pkill -f "port-forward.*svc/heart-disease-service.*8000:80" 2>/dev/null || true
-nohup minikube kubectl -- port-forward --address 0.0.0.0 svc/heart-disease-service 8000:80 > /tmp/api-pf.log 2>&1 &
-sleep 2
+pkill -f "[p]ort-forward.*svc/heart-disease-service.*8000:80" 2>/dev/null || true
+nohup bash -c '
+  while true; do
+    minikube kubectl -- port-forward --address 0.0.0.0 svc/heart-disease-service 8000:80 >> /tmp/api-pf.log 2>&1
+    sleep 2
+  done
+' >/dev/null 2>&1 &
+
+API_READY=0
+for _ in $(seq 1 20); do
+  CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/docs || true)
+  if [ "$CODE" = "200" ]; then
+    API_READY=1
+    break
+  fi
+  sleep 1
+done
+
+if [ "$API_READY" -ne 1 ]; then
+  echo "WARNING: API /docs did not return 200 within timeout. Recent /tmp/api-pf.log:"
+  tail -n 20 /tmp/api-pf.log 2>/dev/null || true
+else
+  echo "Heart Disease API is responding on http://127.0.0.1:8000/docs (HTTP 200)."
+fi
 
 echo "=== 7. Starting Grafana on 3000 ==="
 if docker ps -a --format '{{.Names}}' | grep -qx "grafana"; then
