@@ -1,4 +1,14 @@
-﻿"""FastAPI inference service with request logging and Prometheus metrics."""
+﻿"""
+===============================================================================
+File:        src/serve.py
+Project:     Heart Disease Prediction MLOps Pipeline
+Name:        Sheetal Prakash Baranwal
+Student ID:  2025AA05353
+Description: FastAPI inference service exposing liveness (/live), readiness/health
+             (/health), prediction (/predict), and Prometheus metrics (/metrics)
+             endpoints with request timing and structured logging.
+===============================================================================
+"""
 from contextlib import asynccontextmanager
 import logging
 import os
@@ -10,31 +20,38 @@ from fastapi import FastAPI, HTTPException, Request
 from prometheus_client import Counter, Histogram, make_asgi_app
 from pydantic import BaseModel, Field
 
+# Author identifier attached to logs, response headers, and API responses
 AUTHOR_LABEL = "Sheetal Prakash Baranwal (Student ID : 2025AA05353)"
 
+# Configure structured logging format for the inference service
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(message)s",
 )
 logger = logging.getLogger("heart-disease-api")
 
+# Path to serialized model artifact (can be overridden via MODEL_PATH env var)
 MODEL_PATH = Path(os.getenv("MODEL_PATH", "artifacts/model.joblib"))
 
+# Prometheus counter tracking predictions per predicted class label
 PREDICTION_COUNTER = Counter(
     "heart_predictions_total",
     "Total heart disease predictions served",
     ["predicted_class"],
 )
+# Prometheus histogram measuring request inference latency in seconds
 REQUEST_LATENCY = Histogram(
     "heart_inference_latency_seconds",
     "Inference latency in seconds",
     buckets=[0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5],
 )
 
+# Shared runtime dictionary holding the loaded model pipeline
 state = {"model": None}
 
 
 def load_model_artifact():
+    # Load model artifact from disk if present; log a warning if missing
     if MODEL_PATH.exists():
         state["model"] = joblib.load(MODEL_PATH)
         logger.info("Loaded model artifact from %s (%s)", MODEL_PATH, AUTHOR_LABEL)
@@ -44,10 +61,12 @@ def load_model_artifact():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Load model artifact once when the FastAPI application starts up
     load_model_artifact()
     yield
 
 
+# Initialize FastAPI app and mount Prometheus metrics endpoint at /metrics
 app = FastAPI(
     title="Heart Disease Prediction API",
     version="1.0.0",
@@ -58,6 +77,7 @@ app.mount("/metrics", make_asgi_app())
 
 
 class PatientFeatures(BaseModel):
+    # Schema and validation bounds for patient clinical input features
     age: float = Field(..., ge=1, le=120, json_schema_extra={"example": 54})
     sex: int = Field(..., ge=0, le=1, json_schema_extra={"example": 1})
     cp: int = Field(..., ge=1, le=4, json_schema_extra={"example": 4})
@@ -75,6 +95,7 @@ class PatientFeatures(BaseModel):
 
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
+    # Time each HTTP request, add X-Author header, and log status and latency
     start = time.perf_counter()
     response = await call_next(request)
     elapsed_ms = (time.perf_counter() - start) * 1000
@@ -92,11 +113,13 @@ async def log_requests(request: Request, call_next):
 
 @app.get("/live")
 def live():
+    # Liveness probe endpoint indicating the service process is running
     return {"status": "alive", "created_by": AUTHOR_LABEL}
 
 
 @app.get("/health")
 def health():
+    # Health/readiness probe checking whether the model artifact is loaded
     if state["model"] is None:
         raise HTTPException(status_code=503, detail="Model artifact unavailable")
     return {"status": "ok", "model_loaded": True, "created_by": AUTHOR_LABEL}
@@ -104,6 +127,7 @@ def health():
 
 @app.post("/predict")
 def predict(patient: PatientFeatures):
+    # Convert validated payload to DataFrame, run prediction with latency tracking, and update metrics
     if state["model"] is None:
         raise HTTPException(status_code=503, detail="Model artifact unavailable")
 

@@ -1,14 +1,26 @@
-﻿"""Train, tune, evaluate, and track Heart Disease classifiers with MLflow."""
+﻿"""
+===============================================================================
+File:        src/train.py
+Project:     Heart Disease Prediction MLOps Pipeline
+Name:        Sheetal Prakash Baranwal
+Student ID:  2025AA05353
+Description: Trains, tunes via stratified cross-validation, evaluates, and
+             logs candidate Heart Disease classifiers in MLflow, exporting the
+             best model as artifacts/model.joblib and registering @champion.
+===============================================================================
+"""
 import hashlib
 import os
 from pathlib import Path
 
+# Author label and default MLflow tracking user metadata for run attribution
 AUTHOR_LABEL = "Sheetal Prakash Baranwal (Student ID : 2025AA05353)"
 os.environ.setdefault("MLFLOW_TRACKING_USERNAME", AUTHOR_LABEL)
 
 import joblib  # noqa: E402
 import matplotlib  # noqa: E402
 
+# Use non-interactive Agg backend so plots render cleanly without a display server
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import mlflow  # noqa: E402
@@ -32,12 +44,14 @@ from xgboost import XGBClassifier  # noqa: E402
 
 from src.features import ALL_FEATURES, build_preprocessor  # noqa: E402
 
+# MLflow local SQLite tracking URI, experiment name, and registered model name
 TRACKING_URI = "sqlite:///mlflow.db"
 EXPERIMENT_NAME = "heart-disease-classification"
 MODEL_NAME = "heart-disease-classifier"
 
 
 def get_candidate_models():
+    # Define candidate classifiers and their hyperparameter search grids
     return {
         "logistic_regression": (
             LogisticRegression(max_iter=1000, random_state=42),
@@ -55,6 +69,7 @@ def get_candidate_models():
 
 
 def save_diagnostic_plots(estimator, X_test, y_test, out_dir: Path, prefix: str):
+    # Ensure output directory exists and save ROC curve and confusion matrix figures
     out_dir.mkdir(parents=True, exist_ok=True)
     roc_path = out_dir / f"{prefix}_roc.png"
     cm_path = out_dir / f"{prefix}_cm.png"
@@ -77,9 +92,11 @@ def save_diagnostic_plots(estimator, X_test, y_test, out_dir: Path, prefix: str)
 
 
 def train_and_track(data_path: Path = Path("data/processed/heart_disease_clean.csv")):
+    # Configure MLflow tracking store and experiment
     mlflow.set_tracking_uri(TRACKING_URI)
     mlflow.set_experiment(EXPERIMENT_NAME)
 
+    # Load cleaned dataset, record dataset MD5 fingerprint, and split into train/test sets
     df = pd.read_csv(data_path)
     data_hash = hashlib.md5(data_path.read_bytes()).hexdigest()[:10]
 
@@ -89,12 +106,14 @@ def train_and_track(data_path: Path = Path("data/processed/heart_disease_clean.c
         X, y, test_size=0.2, stratify=y, random_state=42
     )
 
+    # Set up 5-fold stratified cross-validation and output directory for artifacts
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
     artifact_dir = Path("artifacts")
     artifact_dir.mkdir(parents=True, exist_ok=True)
 
     best_overall = {"cv_roc_auc": -1.0, "estimator": None, "run_id": None, "name": None}
 
+    # Tune, evaluate, and log each candidate model in its own MLflow run
     for model_name, (clf, param_grid) in get_candidate_models().items():
         pipe = Pipeline([("prep", build_preprocessor()), ("clf", clf)])
         search = GridSearchCV(
@@ -109,6 +128,7 @@ def train_and_track(data_path: Path = Path("data/processed/heart_disease_clean.c
             search.fit(X_train, y_train)
             best_est = search.best_estimator_
 
+            # Generate test predictions and probabilities for evaluation metrics
             y_pred = best_est.predict(X_test)
             y_prob = best_est.predict_proba(X_test)[:, 1]
 
@@ -121,6 +141,7 @@ def train_and_track(data_path: Path = Path("data/processed/heart_disease_clean.c
                 "test_roc_auc": float(roc_auc_score(y_test, y_prob)),
             }
 
+            # Log parameters, dataset hash, evaluation metrics, diagnostic plots, and model
             mlflow.log_param("model_family", model_name)
             mlflow.log_param("data_md5", data_hash)
             mlflow.log_params(search.best_params_)
@@ -139,6 +160,7 @@ def train_and_track(data_path: Path = Path("data/processed/heart_disease_clean.c
                 f"| Created by: {AUTHOR_LABEL}"
             )
 
+            # Update champion tracker if current model achieves higher CV ROC-AUC
             if metrics["cv_roc_auc"] > best_overall["cv_roc_auc"]:
                 best_overall = {
                     "cv_roc_auc": metrics["cv_roc_auc"],
@@ -147,6 +169,7 @@ def train_and_track(data_path: Path = Path("data/processed/heart_disease_clean.c
                     "name": model_name,
                 }
 
+    # Export best model artifact and register it with the @champion alias in MLflow
     model_file = artifact_dir / "model.joblib"
     joblib.dump(best_overall["estimator"], model_file)
     print(

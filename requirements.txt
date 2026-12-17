@@ -1,17 +1,26 @@
-numpy==1.26.4
-pandas==2.2.2
-scikit-learn==1.5.0
-xgboost==2.0.3
-matplotlib==3.8.4
-seaborn==0.13.2
-mlflow==2.14.1
-sqlalchemy>=2.0.20,<2.1
-fastapi==0.111.0
-uvicorn[standard]==0.30.1
-pydantic==2.7.4
-prometheus-client==0.20.0
-joblib==1.4.2
-requests==2.32.3
-pytest==8.2.2
-httpx==0.27.0
-ruff==0.4.8
+# ==============================================================================
+# File:        requirements.txt
+# Project:     Heart Disease Prediction MLOps Pipeline
+# Name:        Sheetal Prakash Baranwal
+# Student ID:  2025AA05353
+# Description: Full Python dependencies for training, EDA, MLflow experiment
+#              tracking, FastAPI serving, Prometheus metrics, linting, and tests.
+# ==============================================================================
+
+numpy==1.26.4                  # Numerical arrays and mathematical operations
+pandas==2.2.2                  # DataFrame manipulation and CSV/data processing
+scikit-learn==1.5.0            # Preprocessing pipelines, cross-validation, and linear/forest models
+xgboost==2.0.3                 # Gradient-boosted decision tree classifier (XGBClassifier)
+matplotlib==3.8.4              # Plotting backend for ROC, confusion matrix, and EDA charts
+seaborn==0.13.2                # Statistical visualization for EDA distributions and correlations
+mlflow==2.14.1                 # Experiment tracking, metric logging, and model registry
+sqlalchemy>=2.0.20,<2.1        # Database ORM backend used by MLflow SQLite tracking store
+fastapi==0.111.0               # REST API framework for model inference and health probes
+uvicorn[standard]==0.30.1      # ASGI web server for running the FastAPI application
+pydantic==2.7.4                # Request/response schema validation for patient inputs
+prometheus-client==0.20.0      # Prometheus counter and histogram instrumentation (/metrics)
+joblib==1.4.2                  # Serialization and loading of scikit-learn pipelines (.joblib)
+requests==2.32.3               # HTTP client library for API calls and integration checks
+pytest==8.2.2                  # Unit and API test runner
+httpx==0.27.0                  # HTTP client required by FastAPI TestClient
+ruff==0.4.8                    # Fast Python linter for code quality checks in CI

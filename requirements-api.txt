@@ -1,9 +1,18 @@
-﻿numpy==1.26.4
-pandas==2.2.2
-scikit-learn==1.5.0
-sqlalchemy>=2.0.20,<2.1
-fastapi==0.111.0
-uvicorn[standard]==0.30.1
-pydantic==2.7.4
-prometheus-client==0.20.0
-joblib==1.4.2
+﻿# ==============================================================================
+# File:        requirements-api.txt
+# Project:     Heart Disease Prediction MLOps Pipeline
+# Name:        Sheetal Prakash Baranwal
+# Student ID:  2025AA05353
+# Description: Runtime Python package dependencies required to serve the Heart
+#              Disease FastAPI inference service and expose Prometheus metrics.
+# ==============================================================================
+
+numpy==1.26.4                  # Numerical arrays and array operations
+pandas==2.2.2                  # DataFrame creation for model inference inputs
+scikit-learn==1.5.0            # Preprocessing transformers and trained scikit-learn estimators
+sqlalchemy>=2.0.20,<2.1        # SQLAlchemy runtime compatibility dependency
+fastapi==0.111.0               # FastAPI web framework for inference and health endpoints
+uvicorn[standard]==0.30.1      # ASGI server used to run the FastAPI application
+pydantic==2.7.4                # Request/response schema validation for patient inputs
+prometheus-client==0.20.0      # Prometheus metrics instrumentation (/metrics endpoint)
+joblib==1.4.2                  # Deserializes saved model artifacts (.joblib)
